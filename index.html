@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi de chantier</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #eef3f9;
+  margin: 0;
+  color: #18324c;
+}
+
+header {
+  background: #123e73;
+  color: white;
+  padding: 20px;
+  text-align: center;
+}
+
+main {
+  max-width: 650px;
+  margin: auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+
+.buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+button {
+  background: #1769bd;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button.active {
+  background: #168047;
+}
+
+input, textarea {
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0 15px;
+  border: 1px solid #bbb;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+label {
+  font-weight: bold;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  background: #f2f6fa;
+  margin: 6px 0;
+  border-radius: 7px;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+.green {
+  background: #168047;
+}
+
+.line {
+  padding: 12px 0;
+  border-bottom: 1px solid #ddd;
+}
+
+small {
+  color: #666;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🚧 SUIVI DE CHANTIER</h1>
+<p>ARIEN / TRENCHING</p>
+</header>
+
+<main>
+
+<div class="card">
+
+<h2>Choisir le suivi</h2>
+
+<div class="buttons">
+<button id="btnTrenching"
+onclick="changer('TRENCHING')">
+TRENCHING
+</button>
+
+<button id="btnArien"
+onclick="changer('ARIEN')">
+ARIEN
+</button>
+</div>
+
+</div>
+
+<div class="card">
+
+<h2 id="titre">TRENCHING</h2>
+
+<label>BLOC</label>
+<input type="text" id="bloc"
+placeholder="Numéro du bloc">
+
+<label>POP</label>
+<input type="text" id="pop"
+placeholder="Numéro du POP">
+
+<label>Type / BAC / SY</label>
+<input type="text" id="type">
+
+<label>Remarque</label>
+<textarea id="remarque"
+placeholder="Ajouter une remarque"></textarea>
+
+<h3>Suivi des étapes</h3>
+
+<div id="etapes"></div>
+
+<br>
+
+<div class="buttons">
+
+<button class="green"
+onclick="sauvegarder()">
+💾 Sauvegarder
+</button>
+
+<button onclick="nouvelleLigne()">
+➕ Nouvelle ligne
+</button>
+
+<button class="green"
+onclick="exportExcel()">
+📊 Excel
+</button>
+
+</div>
+
+<p id="message"></p>
+
+</div>
+
+<div class="card">
+
+<h2>Historique</h2>
+
+<div id="historique"></div>
+
+<br>
+
+<div class="buttons">
+
+<button onclick="sauvegardeJSON()">
+💾 Sauvegarde complète
+</button>
+
+<button onclick="document.getElementById('importFile').click()">
+📂 Restaurer
+</button>
+
+<input type="file"
+id="importFile"
+accept=".json"
+style="display:none"
+onchange="restaurer(event)">
+
+</div>
+
+</div>
+
+<small>
+Les données sont enregistrées dans le navigateur
+de cet appareil. Pensez à exporter régulièrement
+une sauvegarde.
+</small>
+
+</main>
+
+<script>
+
+const colonnes = [
+"En cours",
+"HP",
+"BOQ",
+"GPS",
+"XODO",
+"MM",
+"EDL sortie"
+];
+
+let section = "TRENCHING";
+let modification = null;
+
+function cle() {
+  return "suivi_chantier_" + section;
+}
+
+function lire() {
+  try {
+    return JSON.parse(localStorage.getItem(cle())) || [];
+  } catch(e) {
+    return [];
+  }
+}
+
+function enregistrer(donnees) {
+  try {
+    localStorage.setItem(cle(), JSON.stringify(donnees));
+    return true;
+  } catch(e) {
+    document.getElementById("message").textContent =
+      "Sauvegarde locale indisponible. Exportez vos données.";
+    return false;
+  }
+}
+
+function creerEtapes() {
+
+  const zone = document.getElementById("etapes");
+  zone.innerHTML = "";
+
+  colonnes.forEach(nom => {
+
+    const label = document.createElement("label");
+    label.className = "check";
+
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.dataset.nom = nom;
+
+    const texte = document.createElement("span");
+    texte.textContent = nom;
+
+    label.appendChild(input);
+    label.appendChild(texte);
+
+    zone.appendChild(label);
+
+  });
+
+}
+
+function changer(nom) {
+
+  section = nom;
+
+  document.getElementById("titre").textContent = nom;
+
+  document.getElementById("btnTrenching").className =
+    nom === "TRENCHING" ? "active" : "";
+
+  document.getElementById("btnArien").className =
+    nom === "ARIEN" ? "active" : "";
+
+  nouvelleLigne();
+  afficherHistorique();
+
+}
+
+function nouvelleLigne() {
+
+  modification = null;
+
+  ["bloc", "pop", "type", "remarque"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+
+  document.querySelectorAll("#etapes input")
+    .forEach(input => input.checked = false);
+
+  document.getElementById("message").textContent =
+    "Nouvelle ligne prête.";
+
+}
+
+function sauvegarder() {
+
+  const bloc = document.getElementById("bloc").value.trim();
+
+  if (!bloc) {
+    alert("Veuillez indiquer un bloc.");
+    return;
+  }
+
+  const validations = {};
+
+  document.querySelectorAll("#etapes input")
+    .forEach(input => {
+      validations[input.dataset.nom] = input.checked;
+    });
+
+  const ligne = {
+    id: modification || Date.now().toString() +
+      Math.random().toString(36).slice(2),
+    bloc: bloc,
+    pop: document.getElementById("pop").value.trim(),
+    type: document.getElementById("type").value.trim(),
+    remarque: document.getElementById("remarque").value.trim(),
+    validations: validations
+  };
+
+  const donnees = lire();
+
+  if (modification) {
+
+    const index = donnees.findIndex(
+      item => item.id === modification
+    );
+
+    if (index >= 0) {
+      donnees[index] = ligne;
+    } else {
+      donnees.push(ligne);
+    }
+
+  } else {
+    donnees.push(ligne);
+  }
+
+  if (enregistrer(donnees)) {
+    modification = ligne.id;
+
+    document.getElementById("message").textContent =
+      "✅ Ligne sauvegardée.";
+
+    afficherHistorique();
+  }
+
+}
+
+function afficherHistorique() {
+
+  const zone = document.getElementById("historique");
+  zone.innerHTML = "";
+
+  const donnees = lire();
+
+  if (donnees.length === 0) {
+    zone.textContent = "Aucune ligne enregistrée.";
+    return;
+  }
+
+  donnees.forEach(ligne => {
+
+    const div = document.createElement("div");
+    div.className = "line";
+
+    const titre = document.createElement("strong");
+    titre.textContent =
+      "BLOC " + ligne.bloc + " | POP " + (ligne.pop || "");
+
+    div.appendChild(titre);
+
+    const details = document.createElement("p");
+    details.textContent =
+      (ligne.type || "") + " " + (ligne.remarque || "");
+
+    div.appendChild(details);
+
+    const modifier = document.createElement("button");
+    modifier.textContent = "Modifier";
+
+    modifier.onclick = () => modifierLigne(ligne.id);
+
+    const supprimer = document.createElement("button");
+    supprimer.textContent = "Supprimer";
+
+    supprimer.onclick = () => supprimerLigne(ligne.id);
+
+    div.appendChild(modifier);
+    div.appendChild(document.createTextNode(" "));
+    div.appendChild(supprimer);
+
+    zone.appendChild(div);
+
+  });
+
+}
+
+function modifierLigne(id) {
+
+  const ligne = lire().find(item => item.id === id);
+
+  if (!ligne) return;
+
+  modification = id;
+
+  document.getElementById("bloc").value = ligne.bloc;
+  document.getElementById("pop").value = ligne.pop || "";
+  document.getElementById("type").value = ligne.type || "";
+  document.getElementById("remarque").value =
+    ligne.remarque || "";
+
+  document.querySelectorAll("#etapes input")
+    .forEach(input => {
+      input.checked =
+        !!(ligne.validations || {})[input.dataset.nom];
+    });
+
+  window.scrollTo({top: 0, behavior: "smooth"});
+
+}
+
+function supprimerLigne(id) {
+
+  if (!confirm("Supprimer cette ligne ?")) return;
+
+  const donnees = lire().filter(item => item.id !== id);
+
+  enregistrer(donnees);
+
+  if (modification === id) nouvelleLigne();
+
+  afficherHistorique();
+
+}
+
+function telecharger(nom, contenu, type) {
+
+  const blob = new Blob([contenu], {type: type});
+  const url = URL.createObjectURL(blob);
+
+  const lien = document.createElement("a");
+  lien.href = url;
+  lien.download = nom;
+
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+}
+
+function exportExcel() {
+
+  const donnees = lire();
+
+  const entetes = [
+    "BLOC", "POP", "Type", "Remarque", ...colonnes
+  ];
+
+  const lignes = donnees.map(item => [
+    item.bloc,
+    item.pop || "",
+    item.type || "",
+    item.remarque || "",
+    ...colonnes.map(nom =>
+      (item.validations || {})[nom] ? "OK" : ""
+    )
+  ]);
+
+  const csv = [entetes, ...lignes]
+    .map(ligne =>
+      ligne.map(valeur =>
+        '"' + String(valeur).replace(/"/g, '""') + '"'
+      ).join(";")
+    )
+    .join("\r\n");
+
+  telecharger(
+    section.toLowerCase() + ".csv",
+    "\uFEFF" + csv,
+    "text/csv;charset=utf-8"
+  );
+
+}
+
+function sauvegardeJSON() {
+
+  telecharger(
+    "sauvegarde_" + section.toLowerCase() + ".json",
+    JSON.stringify(lire(), null, 2),
+    "application/json"
+  );
+
+}
+
+function restaurer(event) {
+
+  const fichier = event.target.files[0];
+
+  if (!fichier) return;
+
+  const lecteur = new FileReader();
+
+  lecteur.onload = () => {
+
+    try {
+
+      const donnees = JSON.parse(lecteur.result);
+
+      if (!Array.isArray(donnees)) {
+        throw new Error("Format incorrect");
+      }
+
+      enregistrer(donnees);
+      nouvelleLigne();
+      afficherHistorique();
+
+      alert("Sauvegarde restaurée.");
+
+    } catch(e) {
+      alert("Fichier de sauvegarde invalide.");
+    }
+
+  };
+
+  lecteur.readAsText(fichier);
+  event.target.value = "";
+
+}
+
+creerEtapes();
+changer("TRENCHING");
+
+</script>
+
+</body>
+</html>
