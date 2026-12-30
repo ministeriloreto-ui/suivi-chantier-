@@ -361,7 +361,7 @@ function sauvegarder() {
   }
 
   if (enregistrer(donnees)) {
-    modification = ligne.id;
+  nouvelleLigne();
 
     document.getElementById("message").textContent =
       "✅ Ligne sauvegardée.";
