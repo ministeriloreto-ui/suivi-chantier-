@@ -696,5 +696,30 @@ afficherHistorique = function () {
 };
 afficherHistorique();
 </script>
+  <script>
+const recapBase = afficherHistorique;
+afficherHistorique = function () {
+  recapBase();
+  const etapes = colonnes.filter(n => n !== "En cours");
+  const zone = document.getElementById("recap");
+  zone.insertAdjacentHTML("beforeend", "<h3>Tableau de bord par BLOC / POP</h3>");
+  lire().forEach(l => {
+    const v = l.validations || {};
+    const manque = etapes.filter(n => !v[n]);
+    const fait = etapes.length - manque.length;
+    const div = document.createElement("div");
+    div.className = "line";
+    const titre = document.createElement("strong");
+    titre.textContent = "BLOC " + l.bloc + " | POP " + (l.pop || "-") +
+      " : " + Math.floor(100 * fait / etapes.length) + " %";
+    const detail = document.createElement("div");
+    detail.textContent = !manque.length ? "✅ Terminé" :
+      (v["En cours"] ? "🟠 En cours · " : "") + "Reste : " + manque.join(", ");
+    div.append(titre, detail);
+    zone.appendChild(div);
+  });
+};
+afficherHistorique();
+</script>
 </body>
 </html>
