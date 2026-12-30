@@ -671,6 +671,30 @@ creerEtapes();
 changer("TRENCHING");
 
 </script>
-
+<script>
+document.getElementById("historique").parentElement.insertAdjacentHTML("beforebegin",
+  '<div class="card"><h2>Récapitulatif</h2><div id="recap"></div></div>');
+document.getElementById("message").insertAdjacentHTML("beforebegin",
+  '<p><small>Excel sur iPhone : touchez 📊 Excel, puis « Excel » pour ouvrir, ou « Enregistrer dans Fichiers » → iCloud Drive.</small></p>');
+const historiqueBase = afficherHistorique;
+afficherHistorique = function () {
+  historiqueBase();
+  const lignes = lire();
+  const etapes = colonnes.filter(n => n !== "En cours");
+  const compte = n => lignes.filter(l => (l.validations || {})[n]).length;
+  const pct = (a, b) => b ? Math.floor(100 * a / b) : 0;
+  const barre = (nom, a, b) =>
+    '<div style="margin:9px 0">' + nom + ' : <b>' + a + '/' + b + '</b> (' + pct(a, b) + ' %)' +
+    '<div style="background:#dde6ee;border-radius:5px;height:9px;margin-top:4px">' +
+    '<div style="background:#168047;border-radius:5px;height:9px;width:' + pct(a, b) + '%"></div></div></div>';
+  const faites = etapes.reduce((s, n) => s + compte(n), 0);
+  const finies = lignes.filter(l => etapes.every(n => (l.validations || {})[n])).length;
+  document.getElementById("recap").innerHTML =
+    "<p><b>" + section + "</b> · " + lignes.length + " ligne(s) · " + compte("En cours") + " en cours · " + finies + " terminée(s)</p>" +
+    barre("<b>Avancement global</b>", faites, lignes.length * etapes.length) +
+    etapes.map(n => barre(n, compte(n), lignes.length)).join("");
+};
+afficherHistorique();
+</script>
 </body>
 </html>
